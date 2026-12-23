@@ -113,8 +113,8 @@ Sending a parcel again with the same `finalMileTrackingNumber` and `bigBagBarcod
 
 | Attribute               | Type                             | Description |
 |-------------------------|----------------------------------|-------------|
-| transactionType         | <span class="type">string</span> | <span class="required">required</span> Type of transaction. Valid values are `B2C` and `H2C` (high value e-commerce, above €150). |
-| invoiceNumber           | <span class="type">string</span> | <span class="optional">optional</span> Invoice number of the parcel, max 70 characters. <span class="required_if">Required if</span> `transactionType` is `H2C` and the parcel is worth more than €150. |
+| transactionType         | <span class="type">string</span> | <span class="required">required</span> Type of transaction. Valid values are `B2C` and `H2C` (high value e-commerce: above €150, or goods that are not accepted in a low value declaration, see [Goods under the EU Deforestation Regulation](#goods-under-the-eu-deforestation-regulation-eudr)). |
+| invoiceNumber           | <span class="type">string</span> | <span class="optional">optional</span> Invoice number of the parcel, max 70 characters. <span class="required_if">Required if</span> `transactionType` is `H2C` and the parcel is worth more than €150 or holds goods that are not accepted in a low value declaration, and for a `B2C` parcel with an item declared under the EUDR. |
 | finalMileTrackingNumber | <span class="type">string</span> | <span class="required">required</span> Tracking number of the final mile parcel. Max 35 characters: letters, digits, `-` and `/`. |
 | bigBagBarcode           | <span class="type">string</span> | <span class="required">required</span> Barcode of the bag/box/unit containing the parcel(s). If there is only one parcel and no containing unit with a barcode, the finalMileTrackingNumber can be used instead. All parcels in one bag must use the same shipping method, unless your account allows mixed bags. |
 | sellerDetails           | <span class="type">object</span> | <span class="required">required</span> <span class="object">Address</span> object that should be used as sender address. |
@@ -123,7 +123,7 @@ Sending a parcel again with the same `finalMileTrackingNumber` and `bigBagBarcod
 | items                   | <span class="type">array</span>  | <span class="required">required</span> Array of <span class="object">Customs Item</span> objects with details of the products in the shipment for customs. |
 | shippingMethod          | <span class="type">string</span> | <span class="required">required</span> The `name` of one of your [Shipping Methods](#shipping-methods) with a pricing agreement that is valid today. |
 
-A single parcel worth more than €150 is checked at once: as `B2C` it is refused (unless your account is exempt); as `H2C` every item needs a 10 digit HS code and the parcel an `invoiceNumber`. The [confirm](#confirm-a-waybill-upload) checks all parcels of one buyer together.
+A single parcel worth more than €150 is checked at once: as `B2C` it is refused (unless your account is exempt); as `H2C` every item needs a 10 digit HS code and the parcel an `invoiceNumber`. The same holds for an `H2C` parcel of any value with an item whose HS code is not accepted in a low value declaration. The [confirm](#confirm-a-waybill-upload) checks all parcels of one buyer together.
 
 ### Address Object definitions:
 
@@ -135,7 +135,7 @@ A single parcel worth more than €150 is checked at once: as `B2C` it is refuse
 | `city`        | <span class="type">string</span> | <span class="required">required</span> Address city. Max 35 characters; for the buyer at least 3. |
 | `countryCode` | <span class="type">string</span> | <span class="required">required</span> Address country code in Alpha 2 Format (ISO 3166-1). |
 | `eori`        | <span class="type">string</span> | <span class="optional">optional</span> Only for buyerDetails. EORI number of the buyer, max 17 characters. |
-| `iossNumber`  | <span class="type">string</span> | Only for sellerDetails. <span class="required_if">Required if</span> the waybill's `declarationType` is `full`. Format `IM` followed by 10 digits. |
+| `iossNumber`  | <span class="type">string</span> | Only for sellerDetails. <span class="required_if">Required if</span> the waybill's `declarationType` is `full` and `transactionType` is `B2C`. Format `IM` followed by 10 digits. |
 
 Names, streets and cities accept printable ASCII characters except `;` and `~`. The buyer's name and street also may not contain `<`, `=`, `>`, `?` or `@`.
 
@@ -147,7 +147,7 @@ Names, streets and cities accept printable ASCII characters except `;` and `~`. 
 
 | Field Name              | Type                             | Description |
 |-------------------------|----------------------------------|-------------|
-| `hsCode`                | <span class="type">string</span> | <span class="required">required</span> Harmonized Tariff Code of the item being shipped. It must be a known code that Alline accepts. 6 digits for `B2C`; 10 digits (TARIC) for `H2C`. |
+| `hsCode`                | <span class="type">string</span> | <span class="required">required</span> Harmonized Tariff Code of the item being shipped. It must be a known code. 6 digits for `B2C`; 10 digits (TARIC) for `H2C`, where the code must exist in the customs tariff and be the full code of the goods, not a heading with more specific codes under it. A code Customs do not accept in a low value declaration is refused as `B2C` and must be sent as `H2C`. |
 | `description`           | <span class="type">string</span> | <span class="required">required</span> Description of the item being shipped. Max 512 characters. |
 | `quantity`              | <span class="type">integer</span>| <span class="required">required</span> Quantity of the item, at least 1. |
 | `weight`                | <span class="type">float</span>  | <span class="required">required</span> The weight of the item in kg, at least 0.001, at most 3 decimals. |
@@ -155,6 +155,66 @@ Names, streets and cities accept printable ASCII characters except `;` and `~`. 
 | `invoiceAmount`         | <span class="type">float</span>  | <span class="required">required</span> Total value of the item line, at least 0.01. |
 | `freightValue`          | <span class="type">float</span>  | <span class="optional">optional</span> Freight value of the item line. |
 | `productPids`           | <span class="type">array</span>  | <span class="required">required</span> from 1 November 2026, optional before. The products on this item: an array of 1 to 33 <span class="object">Product PID</span> objects. |
+| `supplementaryQuantity` | <span class="type">float</span>  | Only for `H2C`. <span class="required_if">Required if</span> the 10 digit `hsCode` is declared to Customs in a unit of its own (for example cubic metres of wood or litres of wine). The quantity of the item line in that unit: greater than 0, at most 10 digits and 6 decimals. |
+| `eudrApplicable`        | <span class="type">boolean</span>| Whether the item falls under the EU Deforestation Regulation. From 30 December 2026 <span class="required_if">required if</span> `transactionType` is `H2C` and the `hsCode` is listed in the regulation. See [Goods under the EU Deforestation Regulation](#goods-under-the-eu-deforestation-regulation-eudr). |
+| `ddsReferenceNumber`    | <span class="type">string</span> | <span class="required_if">Required if</span> `eudrApplicable` is `true`. Reference number of the due diligence statement (DDS) of the goods. Max 70 characters, see below. |
+| `ddsVerificationNumber` | <span class="type">string</span> | <span class="optional">optional</span> Verification number of the due diligence statement. Max 70 characters, see below. |
+
+When the `hsCode` of an `H2C` item is declared in a supplementary unit and `supplementaryQuantity` is missing, the `422` error on `items.<n>.supplementaryQuantity` names the unit to use, for example `HS code <code> is declared to Customs in MTQ (cubic metres). Give the quantity of this line in that unit as the supplementary quantity (SupplementaryQuantity).`
+
+### Goods under the EU Deforestation Regulation (EUDR)
+
+> An `H2C` parcel with an item under the EUDR:
+
+```json
+{
+  "transactionType": "H2C",
+  "invoiceNumber": "INV-2026-10482",
+  "finalMileTrackingNumber": "1Z1V510W6898496193",
+  "bigBagBarcode": "DE202301009-001",
+  "sellerDetails": { "...": "..." },
+  "buyerDetails": { "...": "..." },
+  "items": [{
+    "hsCode": "1806329000",
+    "description": "CHOCOLATE BARS",
+    "quantity": 6,
+    "weight": 0.6,
+    "invoiceCurrency": "EUR",
+    "invoiceAmount": 24.50,
+    "eudrApplicable": true,
+    "ddsReferenceNumber": "25NLABC1234567",
+    "ddsVerificationNumber": "KJ7H2M9P",
+    "productPids": [
+      { "sku": "CHOC-BAR-6", "manufacturerProductId": "MPN-8811", "standardProductId": null }
+    ]
+  }],
+  "shippingMethod": "DPD145"
+}
+```
+
+Regulation (EU) 2023/1115 covers cattle, cocoa, coffee, oil palm, rubber, soya and wood and the products made of them that its Annex I lists by HS code, such as chocolate, leather, tyres, paper and wooden furniture. It applies from 30 December 2026; the entries added to the Annex later apply from 30 December 2027. Customs take the due diligence statement of these goods only in a standard (high value) declaration.
+
+The rules below hold for parcels Alline declares. A parcel Alline does not declare (`declarationType` is `none`, or an undeclared parcel on a `partial` waybill) is not checked.
+
+**Low value declaration closed for part of these goods.** A set of HS codes of coffee, cocoa, soya, palm oil, natural rubber, wood (chapter 44) and the hides and leather of cattle is not accepted as `B2C`, whatever the value of the parcel. A `B2C` parcel with such an item is refused with `422` on `items.<n>.hsCode`: `The HS code 180632 is not accepted in a low value (DECO) declaration. Change the transaction type to H2C, with a 10-digit HS code and an invoice number.` Send the parcel as `H2C`, with a 10 digit HS code on every item and an `invoiceNumber`. Such a parcel stays `H2C` at the [confirm](#confirm-a-waybill-upload), also when the buyer's parcels are worth less than €150.
+
+**Statement from 30 December 2026.** From that day every item of an `H2C` parcel whose `hsCode` is listed in the regulation must carry `eudrApplicable`:
+
+* `true`: the item falls under the regulation. `ddsReferenceNumber` is required; `ddsVerificationNumber` is optional.
+* `false`: the product is outside the regulation although its HS code is listed. This is only accepted on codes the Annex covers in part (cattle, oil palm, rubber and wood products). Every product on a cocoa, coffee or soya code is covered, so on those codes `false` is refused.
+
+An item on a listed code that is still accepted as `B2C` (for example paper, tyres or wooden furniture) may carry `eudrApplicable` as well. The parcel is then declared in a standard declaration instead of a low value one: every item of the parcel needs a 10 digit `hsCode`, also the items outside the regulation, and the parcel an `invoiceNumber`.
+
+`ddsReferenceNumber` and `ddsVerificationNumber` hold at most 70 characters: letters, digits, spaces and `.` `/` `+` `_` `-`, starting with a letter or digit. `eudrApplicable` and the statement numbers can already be sent before 30 December 2026; a `ddsReferenceNumber` is required with `eudrApplicable: true` from the start.
+
+| Error on                       | Message |
+|--------------------------------|---------|
+| `items.<n>.hsCode`             | `The HS code <code> falls under the EU Deforestation Regulation (EUDR). Fill in "EUDR applicable" with Yes or No, and with Yes the DDS reference number.` `eudrApplicable` is missing on a listed code. |
+| `items.<n>.hsCode`             | `Every product on HS code <code> falls under the EU Deforestation Regulation (EUDR). Set "EUDR applicable" to Yes and give the DDS reference number.` `eudrApplicable` is `false` on a cocoa, coffee or soya code. |
+| `items.<n>.hsCode`             | `The HS code <code> falls under the EU Deforestation Regulation (EUDR). Its due diligence statement cannot be declared for this air waybill, so these goods cannot be accepted on it.` The waybill cannot take the statement; contact your account representative. |
+| `items.<n>.ddsReferenceNumber` | `A DDS reference number is required when eudrApplicable is true.` |
+| `items.<n>.hsCode`             | `This parcel holds goods under the EU Deforestation Regulation (EUDR) and is declared in DMS. Every line of the parcel needs a 10 digit HS (TARIC) code.` |
+| `invoiceNumber`                | `This parcel holds goods under the EU Deforestation Regulation (EUDR) and is declared in DMS. Every line of the parcel needs an invoice number.` |
 
 ### Product PID definitions:
 
@@ -172,4 +232,4 @@ From 1 November 2026 EU customs requires product identification on every e-comme
   Product identification is only accepted as <code>productPids</code>. An item with a <code>sku</code>, <code>manufacturerProductId</code> or <code>standardProductId</code> field of its own is refused with <code>422</code>.
 </aside>
 
-In the response every item carries its products as `productPids`: an empty array when the item has no product identification.
+In the response every item carries its products as `productPids`: an empty array when the item has no product identification. `supplementaryQuantity` is only present on an item that has one, and `eudrApplicable`, `ddsReferenceNumber` and `ddsVerificationNumber` only on an item sent with `eudrApplicable`.
